@@ -87,9 +87,10 @@ function render(d){
         </div>`;
       }
       for (const c of rivals) {
+        const hp = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:#185fa5;font-size:12px;text-decoration:underline">HPを見る ↗</a>` : '';
         compHtml += `<div class="card rival">
           <div class="row"><span class="name">${esc(c.name)}</span><span class="date">${esc(c.org||'')}</span></div>
-          <div class="msg">${esc(c.location||'')}<br>稽古: ${esc(c.schedule||'不明')}<br>月謝: ${esc(c.fee||'不明')}${c.notes?'<br><span style="color:#993c1d">▶ '+esc(c.notes)+'</span>':''}</div>
+          <div class="msg">${esc(c.location||'')}<br>稽古: ${esc(c.schedule||'不明')}<br>月謝: ${esc(c.fee||'不明')}${c.notes?'<br><span style="color:#993c1d">▶ '+esc(c.notes)+'</span>':''}${hp?'<br>'+hp:''}</div>
         </div>`;
       }
     }
