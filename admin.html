@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大阪南支部 集客管理</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"Hiragino Sans",sans-serif;background:#f5f4ef;color:#2c2c2a;padding:12px;max-width:480px;margin:0 auto}
+  .head{display:flex;align-items:center;gap:8px;padding:4px 4px 12px}
+  .head b{font-size:16px}.head span{font-size:12px;color:#888780;margin-left:auto}
+  .funnel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:6px}
+  .fbox{border-radius:10px;padding:10px 4px}
+  .fbox .n{font-size:22px;font-weight:600}.fbox .l{font-size:11px}
+  .conv{text-align:center;font-size:12px;color:#888780;margin-bottom:14px}
+  .conv b{color:#2c2c2a}
+  .card{background:#fff;border:.5px solid #d3d1c7;border-radius:12px;padding:12px 14px;margin-bottom:8px}
+  .card.focus{border:2px solid #378add}
+  .row{display:flex;justify-content:space-between;align-items:baseline}
+  .name{font-size:15px;font-weight:600}.date{font-size:11px;color:#b4b2a9}
+  .msg{font-size:13px;color:#5f5e5a;margin:3px 0 10px;line-height:1.5}
+  .row2{display:flex;align-items:center;gap:8px}
+  .badge{font-size:12px;padding:4px 12px;border-radius:20px;font-weight:500}
+  .btns{margin-left:auto;display:flex;gap:6px}
+  .btns button{font-size:13px;padding:7px 12px;border:.5px solid #888780;background:#fff;border-radius:8px;cursor:pointer;color:#2c2c2a}
+  .btns button:active{transform:scale(.96)}
+  .btns button:disabled{opacity:.4}
+  .msgbox{text-align:center;color:#b4b2a9;font-size:13px;padding:40px 0}
+  .foot{text-align:center;font-size:11px;color:#b4b2a9;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="app"><div class="msgbox">読み込み中…</div></div>
+<div class="foot">臼井さん専用 · タップでステータス更新</div>
+<script>
+const BADGE = {
+  '新規': ['#f1efe8','#5f5e5a'], '体験予約': ['#e6f1fb','#0c447c'],
+  '来店': ['#faeeda','#854f0b'], '入会': ['#e1f5ee','#0f6e56'],
+  '離脱': ['#fcebeb','#791f1f'], '友だち': ['#f1efe8','#888780'],
+};
+const params = new URLSearchParams(location.search);
+const KEY = params.get('key') || '';
+const FOCUS = params.get('id') || '';
+const API = 'https://wgdcqssiauffnamnvzww.supabase.co/functions/v1/admin';
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+async function load(){
+  try{
+    const res = await fetch(API + '?key=' + encodeURIComponent(KEY));
+    if(!res.ok){ document.getElementById('app').innerHTML = '<div class="msgbox">アクセスできません（鍵を確認）</div>'; return; }
+    render(await res.json());
+  }catch(e){ document.getElementById('app').innerHTML = '<div class="msgbox">通信エラー</div>'; }
+}
+
+function render(d){
+  const f = d.funnel, conv = f.total>0 ? Math.round(f.join/f.total*100) : 0;
+  let items = d.items;
+  if(FOCUS){ const i = items.findIndex(x=>String(x.id)===FOCUS); if(i>0) items.unshift(items.splice(i,1)[0]); }
+  const cards = items.length ? items.map(it=>{
+    const b = BADGE[it.status] || BADGE['新規'];
+    const btns = it.next.map(s=>`<button onclick="setStatus(${it.id},'${s}',this)">${s}</button>`).join('');
+    const focus = String(it.id)===FOCUS ? ' focus' : '';
+    return `<div class="card${focus}">
+      <div class="row"><span class="name">${esc(it.name)}</span><span class="date">${it.date}</span></div>
+      <div class="msg">「${esc(it.message)}」</div>
+      <div class="row2"><span class="badge" style="background:${b[0]};color:${b[1]}">${it.status}</span><span class="btns">${btns}</span></div>
+    </div>`;
+  }).join('') : '<div class="msgbox">まだ問い合わせがありません</div>';
+  document.getElementById('app').innerHTML =
+    `<div class="head"><b>大阪南支部 集客管理</b><span>累計 ${f.total}件</span></div>
+    <div class="funnel">
+      <div class="fbox" style="background:#e6f1fb"><div class="n" style="color:#0c447c">${f.total}</div><div class="l" style="color:#0c447c">問い合わせ</div></div>
+      <div class="fbox" style="background:#f1efe8"><div class="n">${f.trial}</div><div class="l" style="color:#888780">体験予約</div></div>
+      <div class="fbox" style="background:#f1efe8"><div class="n">${f.visit}</div><div class="l" style="color:#888780">来店</div></div>
+      <div class="fbox" style="background:#e1f5ee"><div class="n" style="color:#0f6e56">${f.join}</div><div class="l" style="color:#0f6e56">入会</div></div>
+    </div>
+    <div class="conv">問い合わせ → 入会 <b>${conv}%</b></div>${cards}`;
+}
+
+async function setStatus(id, status, btn){
+  btn.disabled = true;
+  try{
+    const res = await fetch(API + '?key=' + encodeURIComponent(KEY) + '&set=' + id + '&status=' + encodeURIComponent(status), {method:'POST'});
+    if(res.ok){ load(); } else { alert('更新に失敗しました'); btn.disabled=false; }
+  }catch(e){ alert('通信エラー'); btn.disabled=false; }
+}
+load();
+</script>
+</body>
+</html>
